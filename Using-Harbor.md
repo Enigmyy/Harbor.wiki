@@ -17,7 +17,7 @@ Harbor is installed from its APK, which you download from the
 [Releases page](https://github.com/Enigmyy/Harbor/releases).
 
 1. On your phone, download the latest `.apk` from the Releases page, for example
-   `harbor-1.0.0.apk`.
+   `harbor-1.1.0.apk`.
 2. Open the downloaded file. If Android asks, allow your browser or file manager to install
    unknown apps.
 3. Tap **Install**.
@@ -65,7 +65,8 @@ shows its nickname instead, with its Bluetooth name first in the line under it, 
 **LHB-1A2B3C4D · Base Station 2.0 · -58 dBm**. The list is sorted by the name each station
 shows. If you've put stations in [groups](#groups), each group has its own part of the list.
 
-A scan runs for 20 seconds, then stops to save battery. To look again, tap the refresh button
+A scan runs for 20 seconds, then stops to save battery. You can make it shorter or longer under
+[Scanning](#scanning) in Settings. To look again, tap the refresh button
 (the circular arrow, labeled **Scan again**) in the top bar. It's greyed out while a scan is
 running. If nothing was found, the screen shows **No base stations found** with a
 **Scan again** button.
@@ -178,8 +179,8 @@ to sleep. To put just one 2.0 in standby, use **Standby** in its panel.
 
 Harbor switches the stations one at a time, because Android tends to fail Bluetooth connections
 that overlap. The station being switched shows a small spinner where its moon button was. Until
-Harbor is done, the other buttons and the cards can't be tapped, **Room** and Settings won't
-open, and no scan starts. Starting a switch also stops a scan that's still running.
+Harbor is done, the other buttons and the cards can't be tapped, the other tabs and Settings
+won't open, and no scan starts. Starting a switch also stops a scan that's still running.
 
 If Harbor can't reach a station, it tries for up to about 15 seconds, then gives up on it and
 moves on to the next one.
@@ -242,25 +243,54 @@ instead of sleep if you've turned that on in [Settings](#settings).
 
 ## Watching your stations in the Room tab
 
-The bar at the bottom of the screen has two tabs: **Stations**, the list described above, and
-**Room**. The Room tab keeps an eye on the stations your last scan found, so you can check that
-they're all reachable and set up right.
+The bar at the bottom of the screen has three tabs: **Stations**, the list described above,
+**Room** and [Help](#help-tab). The Room tab keeps an eye on the stations your last scan found,
+so you can check that they're all reachable and set up right.
 
 If no scan has found a station yet, the tab shows **Nothing to watch yet**. Tap
 **Go to Stations**, scan for your stations, then open **Room** again. Opening **Room** stops a
 scan that's still running, and the refresh button is hidden while the tab is open.
 
-Each station gets a card, sorted by the name it shows. A renamed station has its nickname at the
-top of the card and its Bluetooth name under it. Until Harbor has connected, the card shows
-**Connecting…**. Then it shows:
+A card at the top sums up how many stations Harbor is connected to, for example
+**2 of 3 stations connected**. Until the first one connects, it says
+**Connecting to your stations…**. Its icon is a tick once every station is connected, and a
+warning sign if Harbor can't reach one of them.
 
-- **Signal**: signal strength in dBm, as in the station list. Closer to zero is stronger.
-- **Response**: how many milliseconds the station takes to answer a small Bluetooth request.
-  Harbor shows the middle value of its last 5 checks.
+Each station gets a card of its own, sorted by the name it shows. A renamed station has its
+nickname at the top of the card and its Bluetooth name under it. Until Harbor has connected, the
+card shows **Connecting…**. Then it shows:
+
+- **Signal**: signal strength in dBm, as in the station list, followed by a word and a bars
+  icon, for example **-58 dBm · Strong**. Closer to zero is stronger.
+- **Response**: how many milliseconds the station takes to answer a small Bluetooth request,
+  followed by a word, for example **42 ms · Fast**. Harbor shows the middle value of its last 5
+  checks.
 - **State** (2.0 only): **On**, **Standby** or **Sleep**, or **Unknown** if Harbor can't read
   or doesn't recognize it.
 - **Channel** (2.0 only): the station's channel, 1 to 16, or **Unknown** if the station reports
   something else.
+
+What the words mean:
+
+| Signal | dBm |
+| --- | --- |
+| **Strong** | -65 or closer to zero |
+| **Good** | -66 to -75 |
+| **Weak** | -76 to -85 |
+| **Very weak** | below -85 |
+
+| Response | Milliseconds |
+| --- | --- |
+| **Fast** | under 150 |
+| **OK** | 150 to 400 |
+| **Slow** | over 400 |
+
+When the signal is **Weak** or **Very weak**, the card adds
+**Weak signal. Move your phone closer for steadier readings.**
+
+If Harbor can't reach a station, its card says **Can't reach this station. Trying again…** and
+**Make sure it's plugged in and close enough.** Harbor keeps trying, see
+[Harbor stays connected while the tab is open](#harbor-stays-connected-while-the-tab-is-open).
 
 A 1.0 card shows only **Signal** and **Response**, with the line
 **1.0 stations can't report their state or channel.**
@@ -292,16 +322,31 @@ Harbor is connected to them. The steps are in
 ### Harbor stays connected while the tab is open
 
 While the Room tab is open, Harbor holds a Bluetooth connection to each station and checks them
-one after another, about once a second. A station that stops answering goes back to
-**Connecting…**. Harbor tries it again after about 10 seconds, and keeps checking the others
-meanwhile.
+one after another, about once a second. You can make that every 2 or 5 seconds under
+[Room tab](#room-tab) in Settings, which uses less battery. The note at the bottom of the tab
+says how often Harbor checks.
 
-Switching to **Stations**, opening Settings, leaving Harbor or turning Bluetooth off ends the
+A station that Harbor can't reach, or that stops answering, shows
+**Can't reach this station. Trying again…**. Harbor tries it again after about 10 seconds, and
+keeps checking the others meanwhile. Once it answers, its readings come back.
+
+Switching to another tab, opening Settings, leaving Harbor or turning Bluetooth off ends the
 connections. Coming back to Harbor, or back from Settings, with the Room tab open connects again.
 
 It isn't known yet whether stations keep advertising, or whether SteamVR can still manage their
 power, while Harbor is connected to them. Switch back to **Stations** when you're done with the
 Room tab, and before you start a VR session.
+
+## Help tab
+
+The **Help** tab, the third tab in the bottom bar, has troubleshooting tips you can read without
+leaving Harbor: what Harbor needs, what to try when stations don't show up or won't switch, how
+to update your base stations' firmware, fixing a shared channel on the Room tab, and what to do
+if you're still stuck.
+
+It works even when Bluetooth is off or Harbor doesn't have the Nearby devices permission yet,
+since that's often what's wrong. Opening **Help** stops a scan that's still running. The full
+version of these tips is on [Troubleshooting](Troubleshooting).
 
 ## Settings
 
@@ -319,9 +364,26 @@ your phone's dark theme setting.
 The screen Android shows while Harbor starts up follows your choice from the next time you
 open Harbor.
 
+### Scanning
+
+Choose how long a scan runs before it stops on its own: **10 s**, **20 s**, **30 s** or
+**1 min**. It's **20 s** until you change it. The page reminds you:
+**Scans stop on their own after this long, to save battery.** A longer scan gives a far-away
+station more time to show up. The new length applies from the next scan.
+
+### Room tab
+
+Choose how often the [Room tab](#watching-your-stations-in-the-room-tab) checks each station:
+**1 s**, **2 s** or **5 s**. It's **1 s** until you change it. As the page says:
+**How often each station is checked. Checking less often uses less battery.** The note at the
+bottom of the Room tab follows your choice, for example **every 5 seconds**.
+
 ### Base stations
 
-**Standby instead of sleep** is off at first. Turn it on and the moon buttons on the
+**Standby instead of sleep** only works on Base Station 2.0. The line under it says so:
+**Only works on Base Station 2.0. 1.0 stations have no standby and still go to sleep.**
+
+It's off at first. Turn it on and the moon buttons on the
 **Stations** tab (for all stations, a group or one station) and the **Sleep all** shortcut put
 2.0 stations in standby instead of sleep. The buttons' labels change to match, for example
 **Put Desk left in standby**, and the message bar says something like
@@ -332,12 +394,19 @@ The **Sleep** button in a 2.0's panel always means sleep, whatever this is set t
 
 ### Saved data
 
-**Forget saved stations** clears every nickname, group and 1.0 ID Harbor has saved on your
-phone. Harbor asks first, and it can't be undone. Tap **Forget** to go ahead, or **Cancel**.
-Your settings stay as they are.
+Each of these asks first. Tap **Clear** or **Forget** to go ahead, or **Cancel**. None of them
+change your settings.
 
-Afterwards every station shows its Bluetooth name again, the list has no groups, and you have
-to type each 1.0's ID once more before the list's buttons and the shortcuts include it.
+- **Clear nicknames** clears every nickname, so each station shows its Bluetooth name again.
+  Groups and 1.0 IDs stay. It can't be undone.
+- **Clear found stations** empties the station list, and Harbor shows
+  **Found stations cleared**. When you go back to the **Stations** tab, Harbor scans again.
+  Nicknames, groups and 1.0 IDs stay. Use it when the list still shows a station that's gone,
+  for example one you've unplugged.
+- **Forget saved stations** clears every nickname, group and 1.0 ID Harbor has saved on your
+  phone. It can't be undone. Afterwards every station shows its Bluetooth name again, the list
+  has no groups, and you have to type each 1.0's ID once more before the list's buttons and the
+  shortcuts include it.
 
 ### Debug
 
@@ -363,12 +432,18 @@ station or open the Room tab, then come back.
 later, with no warranty) and a **View licenses** button that lists the licenses of the
 open-source code Harbor is built with.
 
+At the very bottom of Settings is the version you have, for example **Harbor 1.1.0**, and a
+**Source code on GitHub** button. It opens [Harbor's repository](https://github.com/Enigmyy/Harbor)
+in your browser, where you can also report a bug. Harbor itself has no internet access; your
+browser opens the page. If your phone has no app that can open the link, Harbor says
+**No app to open the link**.
+
 ## Tips
 
 - Opening a station or switching from the list stops the scan, because Android connects more
   reliably when it isn't scanning. The list stays. Tap refresh when you want to scan again.
-- Leaving Harbor stops the scan. Coming back starts a new one, or reconnects the Room tab if it
-  was open.
+- Leaving Harbor stops the scan. Coming back to the **Stations** tab starts a new one, and
+  coming back to the Room tab reconnects it.
 - The dBm number is signal strength. Closer to zero means stronger, so the station with the
   number nearest zero is usually the closest one.
 - On a 2.0, the state shown after you switch is the one Harbor sent. To read the station again,
@@ -379,9 +454,10 @@ open-source code Harbor is built with.
 - Nicknames, groups, saved IDs and your settings are stored on your phone, and Harbor doesn't
   send them anywhere. Installing a newer version of Harbor over the old one keeps them.
   Uninstalling Harbor removes them from the phone, though Android's own app backup may bring
-  them back if you reinstall. To clear the nicknames, groups and IDs yourself, use
-  [Forget saved stations](#saved-data).
+  them back if you reinstall. To clear them yourself, use **Clear nicknames** or
+  **Forget saved stations** under [Saved data](#saved-data).
 - Harbor is dark until you pick **Light** or **System** under [Appearance](#appearance).
   Panels, dialogs and messages show up straight away, without sliding in.
 
-If something doesn't work, see [Troubleshooting](Troubleshooting).
+If something doesn't work, check the [Help tab](#help-tab) or see
+[Troubleshooting](Troubleshooting).

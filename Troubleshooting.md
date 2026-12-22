@@ -1,5 +1,6 @@
 Find the message or problem you're seeing below, then try the steps under it. For how things
-normally work, see [Using Harbor](Using-Harbor).
+normally work, see [Using Harbor](Using-Harbor). The **Help** tab in Harbor has a short version
+of these tips, and works even when Bluetooth is off.
 
 ## Installing
 
@@ -60,31 +61,41 @@ The screen also says **Bluetooth ran into a problem. Try again in a moment.**
 
 ### "No base stations found"
 
-While a scan runs, the screen shows **Looking for base stations**. If 20 seconds pass with no
-stations found, it changes to **No base stations found** and
-**Plug your base stations in and keep your phone close by.**
+While a scan runs, the screen shows **Looking for base stations**. If the scan ends (after 20
+seconds, unless you changed it) with no stations found, it changes to **No base stations found**
+and **Plug your base stations in and keep your phone close by.**
 
-- Check that your stations are plugged in and have power.
-- Move your phone closer. The same room works best.
+- Check that your stations are plugged in and the socket is switched on.
+- Move your phone closer. Bluetooth only reaches a few metres, and walls cut that down. The same
+  room works best.
 - Tap **Scan again**.
+- Make scans last longer: open Settings and pick **30 s** or **1 min** under **Scanning**.
 
 Harbor only lists stations whose Bluetooth name starts with **LHB-** (Base Station 2.0) or
 **HTC BS** (Base Station 1.0). Other devices, such as headsets or controllers, don't appear.
 
 ### A station is missing from the list
 
-Move closer to that station and tap the refresh button in the top bar to scan again.
+Move closer to that station and tap the refresh button in the top bar to scan again. If it turns
+up late, make scans last longer under **Scanning** in Settings.
+
+### A station that's gone is still in the list
+
+The list only changes when Harbor scans. Tap the refresh button to scan again, or open Settings
+and tap **Clear found stations**.
 
 ### The list stopped updating
 
-Harbor stops scanning after 20 seconds, when you open a station, the **Room** tab or Settings,
+Harbor stops scanning when the scan time is up (20 seconds unless you changed it under
+**Scanning** in Settings), when you open a station, the **Room** or **Help** tab or Settings,
 when you switch stations from the list, and when you leave the app. Tap the refresh button on the
 **Stations** tab to scan again. Coming back to Harbor on the **Stations** tab also starts a new
 scan.
 
 ### The refresh button is greyed out
 
-A scan is running. Wait for it to finish. It takes up to 20 seconds.
+A scan is running. Wait for it to finish. It takes 20 seconds, or however long you picked under
+**Scanning** in Settings.
 
 It's also greyed out while Harbor is switching stations from the list. It comes back once the
 message bar at the bottom shows up.
@@ -110,7 +121,8 @@ Harbor doesn't know, or its firmware may be too old to report one.
 
 - You can still use **On**, **Standby** and **Sleep**.
 - If you just switched the station, wait a moment, close the panel and tap the station again.
-- If every station shows this, updating their firmware through SteamVR may help.
+- If every station shows this, updating their firmware may help. See
+  [Updating base station firmware](#updating-base-station-firmware).
 
 If the panel also shows the "Couldn't reach this base station" message, Harbor couldn't connect
 at all. See the entry above.
@@ -122,6 +134,8 @@ You may see **standby** or **sleep** instead of **on**. Harbor couldn't send the
 1. Tap the button again.
 2. If it keeps failing, check that the station has power and move your phone closer.
 3. Close the panel and tap the station again.
+4. If it still fails, the station's firmware may be too old to switch over Bluetooth. See
+   [Updating base station firmware](#updating-base-station-firmware).
 
 ### The station doesn't seem to change
 
@@ -249,8 +263,8 @@ Open the station, tap the pencil button (**Rename**), clear the **Nickname** fie
 **Save**. The station shows its Bluetooth name again, in the panel and in the list.
 
 To clear the nicknames of every station at once, for example after you've moved your stations
-around, open Settings and tap **Forget saved stations**. That also clears every group and saved
-1.0 ID.
+around, open Settings and tap **Clear nicknames**. Groups and saved 1.0 IDs stay.
+**Forget saved stations** clears those too.
 
 ## Groups
 
@@ -301,13 +315,31 @@ Stations that don't light the same space, for example in different rooms, can sh
 ### A card stays on "Connecting…"
 
 Harbor connects to the stations one at a time, so when you open the tab, the last cards can
-take a few seconds. If a card stays on **Connecting…**, or goes back to it, Harbor can't reach
-that station. It tries for up to 5 seconds, leaves the station alone for about 10 seconds while
-it checks the others, then tries again.
+take a few seconds. The card at the top counts them as they connect, for example
+**2 of 3 stations connected**. If a station can't be reached, its card changes to the message
+below.
 
-- Check that the station has power.
+### "Can't reach this station. Trying again…"
+
+The card also says **Make sure it's plugged in and close enough.** Harbor tried to connect to
+the station, or to read from it, and got no answer. It tries for up to 5 seconds, leaves the
+station alone for about 10 seconds while it checks the others, then tries again. Once the
+station answers, its readings come back by themselves.
+
+- Check that the station is plugged in and the socket is switched on.
 - Move your phone closer.
 - Switch to **Stations** and back to **Room** to try every station again straight away.
+
+### "Weak signal. Move your phone closer for steadier readings."
+
+The station's signal is **Weak** or **Very weak** (weaker than -75 dBm). Harbor can still read
+it, but the readings are less steady. Move your phone closer to the station, ideally into the
+same room.
+
+### The Room tab uses too much battery
+
+Open Settings and pick **2 s** or **5 s** under **Room tab**, so Harbor checks each station
+less often. Switch back to **Stations** when you're done with the Room tab.
 
 ### "Unknown" channel or state
 
@@ -315,16 +347,45 @@ On a 2.0 card:
 
 - **Channel** shows **Unknown** when the station reports something other than a channel from 1
   to 16. Older radio firmware reports a leftover value instead of the channel, though the station
-  still uses its real one. Updating the station's firmware through SteamVR may help.
+  still uses its real one. Updating the station's firmware may help, see
+  [Updating base station firmware](#updating-base-station-firmware).
 - **State** shows **Unknown** when the station reports a state Harbor doesn't recognize, or its
   firmware doesn't let Harbor read it. It's the same as **Unknown state** in the station's
   panel; see ["Unknown state"](#unknown-state).
 
 1.0 stations can't report either, so their cards show neither.
 
+## Updating base station firmware
+
+Older base station firmware may not support switching over Bluetooth, may not report its state,
+or may report a leftover value instead of its channel. Update it from SteamVR on your PC. The
+same steps are on Harbor's **Help** tab.
+
+**Base Station 2.0**
+
+1. Connect your headset to your PC and open SteamVR.
+2. In SteamVR's menu, choose Devices > Update Device, then pick your base stations.
+3. SteamVR updates them over Bluetooth. Keep them plugged in until it finishes.
+
+**Base Station 1.0**
+
+1. Unplug the station and connect it to your PC with a micro-USB cable.
+2. Hold the Channel button on the back while you plug the power back in.
+3. SteamVR starts the update once it sees the station.
+4. Do one station at a time, and unplug nothing until it finishes.
+
+HTC's support pages have the full steps:
+
+- Updating the base stations via Bluetooth:
+  https://www.vive.com/uk/support/vive-pro-hmd/category_howto/updating-the-base-stations-via-bluetooth.html
+- Updating the base stations via cable connection:
+  https://www.vive.com/au/support/vive-pro2/category_howto/updating-the-base-stations-via-cable-connection.html
+
 ## Reporting a bug
 
-Open an issue in [GitHub Issues](https://github.com/Enigmyy/Harbor/issues). Please include:
+Open an issue in [GitHub Issues](https://github.com/Enigmyy/Harbor/issues). The
+**Source code on GitHub** button at the bottom of Harbor's Settings takes you to the project
+too. Please include:
 
 - Your phone model
 - Your Android version

@@ -82,7 +82,8 @@ lib/
   main.dart                    Entry point, loads Settings and SavedStations and runs HarborApp
   app.dart                     MaterialApp with the light and dark themes and background, HomeScreen as home
   saved_stations.dart          SavedStations: nicknames, groups and 1.0 IDs kept on the device
-  settings.dart                Settings: theme and standby choice kept on the device, launch theme sync
+  settings.dart                Settings: theme, standby, scan duration and Room interval kept on the device;
+                               launch theme sync, appVersion and openUrl over the settings channel
   theme.dart                   HarborTheme: light and dark ThemeData, no ripples or page transitions
   bluetooth/
     station_version.dart       StationVersion enum: name prefix and label per generation
@@ -93,16 +94,18 @@ lib/
     ble_log.dart               BleLog: the last 300 lines of Bluetooth activity, in memory
   screens/
     harbor_background.dart     HarborBackground (sky-to-sea gradient and beam, night or day), LighthouseMark
-    home_screen.dart           Status flow, scanning, station list with groups, switching, tabs
-    room_view.dart             Room tab: a card per station and the shared-channel warning
+    home_screen.dart           Status flow, scanning, station list with groups, switching, the three tabs
+    room_view.dart             Room tab: connected summary, a card per station, the shared-channel warning
+    help_view.dart             Help tab: troubleshooting tips and firmware update steps
     station_header.dart        Top of both sheets: nickname, advertised name, status, Group/Rename dialogs
     v2_station_sheet.dart      Bottom sheet: reads the 2.0 state, On / Standby / Sleep
     v1_station_sheet.dart      Bottom sheet: 1.0 station ID field, On / Sleep
-    settings_page.dart         Settings page: theme, standby, forget saved stations, log, about
+    settings_page.dart         Settings page: theme, scan duration, Room interval, standby, saved data,
+                               log, about, version and source link
     ble_log_page.dart          Bluetooth log page with Copy and Clear
 test/
-  saved_stations_test.dart     Nicknames, groups and 1.0 IDs kept across loads, and forgotten
-  settings_test.dart           Theme and standby kept across loads, launch theme synced
+  saved_stations_test.dart     Nicknames, groups and 1.0 IDs kept across loads, cleared and forgotten
+  settings_test.dart           Theme, standby, scan duration and Room interval kept across loads, launch theme synced
   bluetooth/
     station_version_test.dart  Generation detection from advertised names
     v2_power_test.dart         Decoding of 2.0 power readings
@@ -111,7 +114,7 @@ test/
     ble_log_test.dart          The 300-line cap and timestamps, and the log page's Copy and Clear
   screens/
     home_screen_test.dart      Widget tests of the whole app against a fake BLE platform
-    room_view_test.dart        Room cards, the shared-channel warning, large text
+    room_view_test.dart        Room cards, the summary, signal and response words, hints, the shared-channel warning, large text
 ```
 
 The only native code is `MainActivity.kt`, which registers the settings channel and the
@@ -148,9 +151,9 @@ through `UniversalBle.requestPermissions()`, which throws if the user denies it.
 After repeated denials Android stops showing the prompt, and only the app's system settings page
 can grant the permission. Flutter has no built-in way to open that page, so `MainActivity` registers a
 `MethodChannel` named `harbor/settings`. Its `openAppSettings` method starts
-`Settings.ACTION_APPLICATION_DETAILS_SETTINGS` for Harbor's package. Its two other methods,
-`setNightMode` and `appVersion`, serve Harbor's own settings page (see [Settings](#settings));
-any other method returns `notImplemented`.
+`Settings.ACTION_APPLICATION_DETAILS_SETTINGS` for Harbor's package. Its three other methods,
+`setNightMode`, `appVersion` and `openUrl`, serve Harbor's own settings page (see
+[Settings](#settings)); any other method returns `notImplemented`.
 
 Harbor can't tell a first denial from a permanent one, so it treats every denial the same way:
 once `requestPermissions()` throws, the home screen switches to **Nearby devices is off** with an
@@ -172,6 +175,8 @@ starts a scan, or the [Room tab](#room-tab)'s monitor if that tab is selected:
 | `failed` | A `UniversalBleException` during the check or while starting the scan | **Couldn't start scanning** | **Try again**: re-check |
 | `ready` | Permission granted and Bluetooth on | Station list, the Room tab, or an empty state | **Scan again** (button and app bar) |
 
+The [Help tab](#help-tab) is the exception: it shows the same tips whatever the status.
+
 ### The scan
 
 - `startScan` gets a `ScanFilter` with `withNamePrefix: ['LHB-', 'HTC BS']`, taken from
@@ -185,8 +190,10 @@ starts a scan, or the [Room tab](#room-tab)'s monitor if that tab is selected:
   if it has one, otherwise its advertised name, and the list is sorted by that title. The
   subtitle shows the generation and signal strength, for example `Base Station 2.0 · -60 dBm`;
   a nicknamed station puts its advertised name first, `LHB-D20A32D4 · Base Station 2.0 · -60 dBm`.
-- Each new scan clears the list. A `Timer` stops the scan after `scanWindow` (20 s) to save
-  battery; the empty state then reads **No base stations found** with a **Scan again** button.
+- Each new scan clears the list. A `Timer` stops the scan after `Settings.scanDuration` (20 s
+  unless changed in Settings) to save battery; the empty state then reads
+  **No base stations found** with a **Scan again** button. The duration is read when each scan
+  starts, so a change applies from the next one.
 - `stopScan()` errors are ignored: stopping fails harmlessly if Bluetooth was switched off
   mid-scan.
 
@@ -362,9 +369,10 @@ as an `ActionChip` (except the station's current one), and tapping a chip saves 
 
 ## Room tab
 
-A `NavigationBar` at the bottom of `HomeScreen` switches between **Stations** and **Room**. The
-Room tab shows `RoomView` (`lib/screens/room_view.dart`) for the stations the last scan found;
-if it found none, the tab shows **Nothing to watch yet** with a **Go to Stations** button.
+A `NavigationBar` at the bottom of `HomeScreen` switches between **Stations**, **Room** and
+**Help** (see [Help tab](#help-tab)). The Room tab shows `RoomView`
+(`lib/screens/room_view.dart`) for the stations the last scan found; if it found none, the tab
+shows **Nothing to watch yet** with a **Go to Stations** button.
 Selecting **Room** stops a running scan, and the app bar hides its refresh button while the tab
 is selected, so scanning and watching never run together.
 
@@ -376,7 +384,10 @@ owned by `HomeScreen`. `RoomView` rebuilds through a `ListenableBuilder` on the 
 
 `start` takes a map of device ID to `StationVersion` and runs one loop that samples the
 stations round-robin. A round gives each station one turn, then waits out the rest of
-`interval` (1 s) if the round was shorter. A station's turn:
+`interval` if the round was shorter. `_watchRoom` in `HomeScreen` sets `interval` from
+`Settings.roomInterval` (1, 2 or 5 s, 1 s by default) before each `start`. Changing it means
+opening the settings page, which stops the monitor, so the new interval applies when the page
+closes and the monitor starts again. A station's turn:
 
 1. If it isn't connected and its retry time has passed: `connect` with a 5 s timeout and
    `AndroidConnectionOptions(closeGattOnDetach: true)`, so a killed app releases the station
@@ -392,18 +403,21 @@ stations round-robin. A round gives each station one turn, then waits out the re
    as **Unknown**. Android reports a characteristic it won't read as `characteristicNotFound`.
 4. `readRssi`, for the signal in dBm.
 
-The result is a `StationReading` record with `connected`, `rssi`, `responseTime`, `power` and
-`channel`. Listeners are only notified when a station's reading changed. A channel byte outside
+The result is a `StationReading` record with `connected`, `unreachable`, `rssi`,
+`responseTime`, `power` and `channel`. Every station starts as not connected and not
+unreachable. A failed turn sets the reading to `unreachable: true` (and `connected: false`)
+until a later turn connects again, so the view can tell "still connecting" from "tried and
+failed". Listeners are only notified when a station's reading changed. A channel byte outside
 1 to 16 is stored as `null`, because old radio firmware returns leftovers such as 234 instead of
 a channel (see [Base station protocol](Base-Station-Protocol#mode-channel-characteristic)).
 
 ### Why it works this way
 
 - **Links only while the tab is visible.** The sheets connect per command, but a reading every
-  second can't afford a connect and service discovery each time. So the monitor holds its
+  second or few can't afford a connect and service discovery each time. So the monitor holds its
   links, and only while the tab is on screen. `HomeScreen` calls `start` when **Room** is
   selected, and again after a re-check (`onShow`, the availability stream) or when the settings
-  page closes, if it still is. It calls `stop` when the user switches back to **Stations**, when
+  page closes, if it still is. It calls `stop` when the user switches to another tab, when
   the settings page opens, on `onHide`, when a re-check finds Bluetooth off or the permission
   missing, and in `dispose`. `stop` ends the loop and
   disconnects every station the loop connected.
@@ -434,11 +448,20 @@ a channel (see [Base station protocol](Base-Station-Protocol#mode-channel-charac
 
 ### The view
 
-- A station's values show only while its reading is `connected`; otherwise its card shows
-  **Connecting…**. 2.0 cards show **Signal**, **Response**, **State** and **Channel**; 1.0
+- A summary card at the top reads **Connecting to your stations…** until a station connects or
+  one is unreachable, then **2 of 3 stations connected** and so on. Its icon is a check once all
+  are connected, a warning while any is unreachable, and a searching icon otherwise.
+- A station's values show only while its reading is `connected`. Otherwise its card shows
+  **Connecting…**, or, if the reading is `unreachable`,
+  **Can't reach this station. Trying again…** and **Make sure it's plugged in and close enough.**
+  2.0 cards show **Signal**, **Response**, **State** and **Channel**; 1.0
   cards show **Signal** and **Response** and the line
   **1.0 stations can't report their state or channel.** A missing state or channel shows
   **Unknown**.
+- **Signal** puts a word and a bars icon after the dBm: **Strong** at -65 or above, **Good**
+  down to -75, **Weak** down to -85, **Very weak** below that. **Response** puts a word after the
+  milliseconds: **Fast** under 150, **OK** up to 400, **Slow** above. Below -75 dBm the card
+  adds **Weak signal. Move your phone closer for steadier readings.**
 - Cards are sorted by title (the nickname, or else the advertised name), as in the station list.
 - Connected 2.0 stations with a known channel are grouped by channel. Each channel with two or
   more stations adds to a **Stations share a channel** card at the top, which names them
@@ -448,8 +471,22 @@ a channel (see [Base station protocol](Base-Station-Protocol#mode-channel-charac
   a warning icon, so the warning doesn't rely on color alone.
 - Each label and value pair is wrapped in `MergeSemantics`, so screen readers read them
   together.
-- A note at the bottom says Harbor stays connected while the tab is open, and that only SteamVR
-  on the PC knows which tracker sees which station, because base stations only send out light.
+- A note at the bottom says Harbor stays connected while the tab is open and how often it
+  checks ("about once a second", or "every 5 seconds" from the monitor's `interval`), and that
+  only SteamVR on the PC knows which tracker sees which station, because base stations only send
+  out light.
+
+## Help tab
+
+The third tab shows `HelpView` (`lib/screens/help_view.dart`), a `ListView` of cards with
+bulleted tips: **What you need**, **Stations don't show up**,
+**A station shows up but won't switch** (with the firmware update steps for 2.0 and 1.0),
+**Room tab** and **Still stuck?**. The text is fixed in the code, with no state.
+
+`HomeScreen` checks `_tab == 2` before it looks at the status, so Help shows even while the
+permission is missing or Bluetooth is off; those are often the problem. Selecting Help stops a
+running scan and the Room tab's monitor, and the app bar hides the refresh button while it's
+open.
 
 ### Not verified yet
 
@@ -490,7 +527,8 @@ kinds of string:
   also updates the list behind it.
 - `forgetAll`, behind **Forget saved stations** on the settings page, removes every
   `nickname:`, `group:` and `v1Id:` key and leaves any other key alone, so the settings stay.
-  Like a save, it notifies before it awaits the removals.
+  `clearNicknames`, behind **Clear nicknames**, removes only the `nickname:` keys. Both go
+  through `_removeWhere`, which, like a save, notifies before it awaits the removals.
 - Harbor keeps the data on the phone and never sends it anywhere itself. Installing a newer APK
   over the old one keeps it. Uninstalling removes it from the phone, though Android's own app
   backup may bring it back on a reinstall.
@@ -505,26 +543,41 @@ on it live in `Settings` (`lib/settings.dart`), a `ChangeNotifier` that `main()`
 |---|---|---|
 | `theme` | The `ThemeMode` name: `system`, `light` or `dark` | `dark`, also for a value it doesn't recognize |
 | `standby` | `bool`: send 2.0s to standby instead of sleep from the list and shortcuts | `false` |
+| `scanSeconds` | `int`: how long a scan runs, offered as 10, 20, 30 or 60 (`scanDuration`) | 20 |
+| `roomSeconds` | `int`: how often the Room tab samples each station, offered as 1, 2 or 5 (`roomInterval`) | 1 |
 
-- `Settings` has its own `SharedPreferencesWithCache`, with an allow list of just those two
+- `Settings` has its own `SharedPreferencesWithCache`, with an allow list of just those four
   keys. It shares the device's shared_preferences store with `SavedStations`, whose cache has no
-  allow list and sees the settings' keys too. That's why `groups` and `forgetAll` only look at
-  keys with their own prefixes.
+  allow list and sees the settings' keys too. That's why `groups`, `clearNicknames` and `forgetAll`
+  only look at keys with their own prefixes.
 - A change works like a save in `SavedStations`: it updates the cache, calls
   `notifyListeners()`, then awaits the write. `HarborApp` builds its `MaterialApp` in a
   `ListenableBuilder` on `Settings`, with `themeMode: settings.themeMode`, so a new theme
   applies at once. The station list listens to it too, so the moon buttons' tooltips follow the
   standby choice.
-- **Forget saved stations** asks first in an `AlertDialog`, then calls `forgetAll` (see
-  [Saved data](#saved-data)).
+- Scan duration and Room interval are `SegmentedButton`s labeled **10 s** … **1 min** and
+  **1 s**, **2 s**, **5 s**. The standby switch's subtitle says it only works on Base Station
+  2.0.
+- **Clear nicknames** and **Forget saved stations** ask first in an `AlertDialog`, then call
+  `clearNicknames` or `forgetAll` (see [Saved data](#saved-data)). **Clear found stations**
+  asks too, then calls back into `HomeScreen`, which stops the scan and the monitor and empties
+  its station map; a `SnackBar` says **Found stations cleared**. When the page closes,
+  `HomeScreen` runs a full re-check, which scans again if **Stations** is selected.
 - **About Harbor** opens the stock `AboutDialog` with the version and the GPL line. The version
   comes from `appVersion()`, which asks the `harbor/settings` channel for the package's
   `versionName`. The dialog's own **View licenses** button lists the licenses of
   the packages Harbor is built with.
+- A footer at the bottom shows **Harbor** and the version (fetched once with `appVersion()`) and
+  a **Source code on GitHub** button. It calls `openUrl('https://github.com/Enigmyy/Harbor')`,
+  which goes over the `harbor/settings` channel; `MainActivity` starts an `ACTION_VIEW` intent
+  for it, so the browser opens the page. Harbor has no `INTERNET` permission and doesn't need
+  one for this. If no app handles the intent, `MainActivity` returns a `noBrowser` error and the
+  page shows **No app to open the link**.
 - `_openSettings` in `HomeScreen` stops the scan and awaits `RoomMonitor.stop()` before it
   pushes the page, since the page covers the Room tab. When the page is popped and **Room** is
-  still selected, it calls `_watchRoom()` to connect again. It doesn't restart the scan; the
-  list stays until the user taps refresh. It shares the `_opening` flag with `_openStation`, so
+  still selected, it calls `_watchRoom()` to connect again, with the interval from the settings.
+  Unless the found stations were cleared, it doesn't restart the scan; the list stays until the
+  user taps refresh. It shares the `_opening` flag with `_openStation`, so
   a second tap while the monitor lets go is ignored, and the gear is disabled during a switch.
 
 ### Launch screen theme
@@ -566,7 +619,7 @@ address), not by name:
 | `writeV1Power` | Each 20-byte packet in hex, with `(On)` or `(Sleep)` |
 | `RoomMonitor` | `room` and the ID, then `connecting`, `connected`, `failed: …, retrying in 10 s` or `disconnected` |
 
-The Room tab's reads, which run about once a second, aren't logged: `readConnectedV2Power` only
+The Room tab's reads, which run every second or few, aren't logged: `readConnectedV2Power` only
 logs when `readV2Power` passes `log: true`. Scans, permissions and Bluetooth availability
 aren't logged either.
 
@@ -596,11 +649,13 @@ Bluetooth:
   IDs, and the ID check (match, mismatch, too short, non-hex).
 - `saved_stations_test.dart`: a nickname is kept (trimmed) across loads and a blank one removes
   it; a 1.0 ID is kept across loads; groups are kept (trimmed), `groups` lists each one once,
-  sorted, and a blank group takes the station out; `forgetAll` clears a nickname, a group and a
-  1.0 ID but leaves a `standby` key alone.
+  sorted, and a blank group takes the station out; `clearNicknames` clears nicknames but keeps
+  groups and 1.0 IDs; `forgetAll` clears a nickname, a group and a 1.0 ID but leaves a
+  `standby` key alone.
 - `settings_test.dart`: `Settings` starts dark with standby off, a changed theme and standby are
   kept across loads, and the theme change sends `system` as `setNightMode` to a mocked
-  `harbor/settings` channel.
+  `harbor/settings` channel. The scan duration starts at 20 s and the Room interval at 1 s, and
+  changed values (1 min, 5 s) are kept across loads.
 - `ble_log_test.dart`: after 301 lines on a fixed clock the log holds the last 300, each starting
   with `09:05:07.042`. A widget test of `BleLogPage` checks the empty text, that a new line shows
   up, that **Copy** puts the lines on a mocked clipboard and shows **Copied**, and that **Clear**
@@ -618,8 +673,10 @@ calls ever running at once, so overlapping calls show up. The tests check that:
 - a 2.0 and a 1.0 station are both sampled: connected, with an RSSI and a response time, and
   channel 3 and Standby on the 2.0 but no channel or state on the 1.0;
 - a channel byte of 234 and an unreadable power characteristic give no channel and no state;
-- a station that never connects is disconnected after the 5 s timeout and not retried within
-  the next few seconds, while the other station keeps being sampled;
+- a station that never connects is disconnected after the 5 s timeout, reported as
+  unreachable, and not retried within the next few seconds, while the other station keeps being
+  sampled;
+- an unreachable station loses that flag once a retry connects;
 - `stop` disconnects every station, clears the readings and makes no more calls;
 - with an unreachable station in the mix, no two calls ever run at once over 12 s;
 - a sheet command that's still running finishes before the monitor connects, still one call at
@@ -634,9 +691,12 @@ service discovery, records every write and tracks which stations are connected. 
 pushes advertisements with `updateScanResult`. The tests check that:
 
 - 2.0 and 1.0 stations are listed with their generation and RSSI, and other devices are skipped;
-- an empty scan ends in **No base stations found** with **Scan again** after `scanWindow`;
+- an empty scan ends in **No base stations found** with **Scan again** after the default 20 s,
+  and after 10 s once **10 s** is picked under **Scanning** in Settings;
 - the Room tab shows **Nothing to watch yet** before any station is found, and
   **Go to Stations** leads back to **No base stations found**;
+- the Help tab shows its tips, hides the refresh button and stops the scan, and shows the same
+  tips while the permission is missing or Bluetooth is off;
 - a missing permission shows **Allow**, and Bluetooth off shows **Turn on**;
 - the 2.0 sheet shows the state read from the station (Standby), and tapping On writes `[0x01]`
   to the power characteristic;
@@ -658,18 +718,23 @@ pushes advertisements with `updateScanResult`. The tests check that:
   `[0x02]` to the 2.0, send the sleep packet to a 1.0 with a saved ID, and show
   **1 station put in standby. 1 station put to sleep.**;
 - **Forget saved stations** in Settings clears a nickname and a group;
+- **Clear found stations** in Settings shows **Found stations cleared**, and coming back
+  shows an empty list with a new scan running;
 - after **Put all to sleep**, the Bluetooth log shows
   `f4:7f:ad:38:ca:a2 write power 0x00 (Sleep)`;
 - picking **Light** in Settings switches the `MaterialApp`'s `themeMode` from dark to light;
-- on the Room tab a scanned 2.0 station shows the fake's signal, state and channel (-55 dBm,
-  Standby, channel 2) while Harbor is connected to it, and switching back to **Stations**
+- on the Room tab a scanned 2.0 station shows the fake's signal, state and channel
+  (**-55 dBm · Strong**, Standby, channel 2) while Harbor is connected to it, and switching back to **Stations**
   disconnects it and shows the list again;
 - a double tap on a station while the Room tab is still letting go opens one sheet.
 
 **Room view tests** in `room_view_test.dart` pump `RoomView` on its own with made-up readings.
 They check a 2.0 card's values, the 1.0 card's line in place of a state, a station that dropped
-out shown as **Connecting…**, the shared-channel warning's "both" and "all" wording with names
-sorted, no warning for different, unknown or 1.0 channels, a nickname as the card's title, and
+out shown as **Connecting…**, an unreachable one shown as
+**Can't reach this station. Trying again…**, the summary card's text and icon for none, some and
+all connected, the signal and response words at each threshold, the weak-signal hint from
+-76 dBm, the footer's "about once a second" and "every 5 seconds", the shared-channel
+warning's "both" and "all" wording with names sorted, no warning for different, unknown or 1.0 channels, a nickname as the card's title, and
 a 360 × 640 screen at twice the text size without overflow.
 
 Real radio behavior can't be covered by these tests and needs a physical device; the Android
@@ -700,7 +765,10 @@ release is uninstalled.
 Groups, switching all stations at once, the launcher shortcuts and the settings page, with
 standby instead of sleep, the light theme, the Bluetooth log and the about screen, are done.
 
-The first release, 1.0.0, is done.
+The first release, 1.0.0, is done. 1.1.0 adds the Help tab, more feedback on the Room tab
+(the connected summary, signal and response words, the unreachable and weak-signal hints) and
+more settings: scan duration, Room interval, **Clear nicknames**, **Clear found stations** and
+the version and source link at the bottom.
 
 Being looked into, with no promises: a PC companion that reads from SteamVR which tracker sees
 which station, which the Room tab can't know on its own.
