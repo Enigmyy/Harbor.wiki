@@ -87,7 +87,8 @@ Harbor stops scanning when the scan time is up (20 seconds unless you changed it
 **Scanning** in Settings), when you open a station, the **Room** or **Help** tab or Settings,
 when you switch stations from the list, and when you leave the app. Tap the refresh button on the
 **Stations** tab to scan again. Coming back to Harbor on the **Stations** tab also starts a new
-scan.
+scan, unless a station's panel or Settings is open. Leaving Settings scans again if a scan was
+running when you opened it.
 
 ### The refresh button is greyed out
 
@@ -249,9 +250,12 @@ power, can be missed.
 - Once the station shows in the list, use the **All stations** buttons, or open the station.
 - Move your phone closer to your stations before using the shortcut.
 
+If the scan time runs out before those 2 seconds have passed, Harbor switches the stations it
+found by then.
+
 A shortcut is also cancelled if you tap a station, switch tabs, open Settings or leave Harbor
-before it runs,
-and it waits while the Nearby devices permission or Bluetooth is missing.
+before it runs. It's ignored if Harbor is still switching stations from the list, and it waits
+while the Nearby devices permission or Bluetooth is missing.
 
 ## Nicknames
 
@@ -266,12 +270,6 @@ around, open Settings and tap **Clear nicknames**. Groups and saved 1.0 IDs stay
 
 ## Groups
 
-### A group shows up twice
-
-Group names are matched exactly, so "Office" and "office" are two different groups. Open each
-station in the one you don't want, tap the folder button (**Group**) and tap the right group
-under the field. A group with no stations left in it disappears.
-
 ### A group is missing from the list
 
 A group only shows on the **Stations** tab when the last scan found at least one of its
@@ -284,8 +282,8 @@ stations. See [A station is missing from the list](#a-station-is-missing-from-th
 The screen also says **Find your base stations on the Stations tab first.** The Room tab only
 watches stations the last scan found, and that scan found none.
 
-1. Tap **Go to Stations**.
-2. Tap **Scan again** and wait for your stations to show up. If they don't, see
+1. Tap **Go to Stations**. Harbor starts a scan.
+2. Wait for your stations to show up. If they don't, see
    ["No base stations found"](#no-base-stations-found).
 3. Open **Room** again.
 

@@ -119,7 +119,8 @@ test/
 
 The only native code is `MainActivity.kt`, which registers the settings channel and the
 shortcut channel described below. The launcher shortcuts themselves are declared in
-`android/app/src/main/res/xml/shortcuts.xml`.
+`android/app/src/main/res/xml/shortcuts.xml`, and reach `MainActivity` through the
+`.ShortcutActivity` alias in `AndroidManifest.xml` (see [Launcher shortcuts](#launcher-shortcuts)).
 
 ## Android permissions
 
@@ -177,6 +178,10 @@ starts a scan, or the [Room tab](#room-tab)'s monitor if that tab is selected:
 
 The [Help tab](#help-tab) is the exception: it shows the same tips whatever the status.
 
+The full-screen messages are one `_Message` widget, a `SingleChildScrollView` inside a
+`Center`. It stays centred while it fits and scrolls at large text sizes, so the button can
+always be reached.
+
 ### The scan
 
 - `startScan` gets a `ScanFilter` with `withNamePrefix: ['LHB-', 'HTC BS']`, taken from
@@ -194,6 +199,14 @@ The [Help tab](#help-tab) is the exception: it shows the same tips whatever the 
   unless changed in Settings) to save battery; the empty state then reads
   **No base stations found** with a **Scan again** button. The duration is read when each scan
   starts, so a change applies from the next one.
+- The timer is set once `startScan` returns, and only if `_scanning` is still true. Opening
+  the Help tab, say, can stop the scan while it's still starting; without that check, the
+  orphaned timer would cut the next scan short. `_startScan` also cancels any older timer first.
+- While `_scanning` is true, the app bar shows a `LinearProgressIndicator` under it, with the
+  `semanticsLabel` "Scanning" for screen readers.
+- Selecting **Stations** while the list is empty and the status is `ready` runs a re-check,
+  which scans. That covers **Clear found stations** from the Room or Help tab, and the Room
+  tab's **Go to Stations** button.
 - `stopScan()` errors are ignored: stopping fails harmlessly if Bluetooth was switched off
   mid-scan.
 
@@ -203,6 +216,10 @@ The [Help tab](#help-tab) is the exception: it shows the same tips whatever the 
   monitor, and stops the scan and the monitor on `onHide`.
   It uses `onShow` rather than `onResume` because the permission dialog only pauses the app, and
   the permission flow re-checks by itself afterwards.
+- If a sheet or the settings page is on top (`ModalRoute.isCurrentOf(context) == false`), a
+  re-check still updates the status but stops before scanning or starting the monitor, since a
+  new scan would empty the list under the sheet. A launcher shortcut is the exception (see
+  [Launcher shortcuts](#launcher-shortcuts)).
 - `UniversalBle.availabilityStream` also triggers a re-check, so switching Bluetooth on from
   quick settings starts a scan without any tap.
 - Lifecycle and availability events often arrive together. Overlapping checks share one
@@ -267,7 +284,10 @@ into the [Bluetooth log](#bluetooth-log).
 
 `withConnection` also counts the commands in flight. `commandsDone` completes once every one of
 them has disconnected. A sheet's command keeps running after the sheet is swiped away, so the
-Room tab's monitor awaits `commandsDone` before its first call.
+Room tab's monitor awaits `commandsDone` before its first call, and so do `_openStation` and
+`_switch` in `HomeScreen`. Otherwise, when a station is reopened straight after its sheet is
+swiped away, the old command's disconnect could cut the new sheet's link to the same station
+and leave it on **Couldn't reach this base station**.
 
 universal_ble reports its own timeouts (the connect timeout, and its per-command GATT timeout) as
 a plain `TimeoutException` rather than one of its exceptions. `withConnection` rewraps them as a
@@ -294,7 +314,8 @@ but only while it's on screen (see [Room tab](#room-tab)).
 
 Opening a sheet stops the running scan first. Android connects more reliably when it isn't
 scanning at the same time. It also waits for the Room tab's monitor to finish disconnecting
-(see [Why it works this way](#why-it-works-this-way)). Switching from the list does the same.
+(see [Why it works this way](#why-it-works-this-way)), then for any command still running from
+a sheet that was swiped away (`commandsDone`). Switching from the list does the same.
 
 ## Switching from the list
 
@@ -303,7 +324,8 @@ The **All stations** card, each group's heading and each station's **Sleep** but
 
 1. Returns straight away if a switch is already running or a sheet or the settings page is
    opening, then sets `_switching`.
-2. Stops the scan and awaits the Room tab's `RoomMonitor.stop()`, the same as opening a sheet.
+2. Stops the scan and awaits the Room tab's `RoomMonitor.stop()`, then `commandsDone`, the
+   same as opening a sheet.
 3. Goes through the stations one at a time. A 2.0 gets `writeV2Power` with `V2Power.on`, or
    with `V2Power.sleep` (`V2Power.standby` if the standby setting is on). A 1.0 gets
    `writeV1Power` with its saved ID (`SavedStations.v1Id`), or is skipped if it has none.
@@ -333,7 +355,7 @@ the tabs and `_startScan` returns without scanning.
   `V1Power.sleep`, since it has no standby. The launcher shortcuts go through `_switch`, so
   **Sleep all** follows the setting too.
 - **Labelled buttons.** The list's buttons are `FilledButton.tonalIcon`s: **On** with a power
-  icon, and **Sleep** or **Standby** with a moon. Icons alone weren't clear, the power icon
+  icon, and **Sleep** or **Standby** with a moon. Icons alone aren't clear: the power icon
   reads as "off" to most people. Each is wrapped in a `Tooltip` that names what it switches
   ("Switch all on", "Put Office to sleep"), which is also what tests find them by.
 - **Narrow screens and large text.** Beside a card's button, a 2.0's Bluetooth name gets only
@@ -363,18 +385,35 @@ as an `ActionChip` (except the station's current one), and tapping a chip saves 
 
 - `android/app/src/main/res/xml/shortcuts.xml` declares two static shortcuts, **All on** and
   **Sleep all**, through the `android.app.shortcuts` meta-data on `MainActivity`. Each one's
-  intent carries an extra `switchAll` set to `on` or `sleep`.
+  intent targets `app.harbor.basestations.ShortcutActivity` and carries an extra `switchAll`
+  set to `on` or `sleep`.
+- `.ShortcutActivity` is an `activity-alias` of `MainActivity` in `AndroidManifest.xml`, with
+  `android:exported="false"`. The launcher starts a static shortcut as Harbor itself, so it can
+  reach the alias; other apps can't.
+- `MainActivity` is exported, since it's the launcher entry, so any app could start it with a
+  `switchAll` extra. It only reads the extra when the intent's component is the alias
+  (`"$packageName.ShortcutActivity"`), so other apps can't make Harbor switch stations.
 - `MainActivity` keeps that value until the Dart side takes it. It ignores an intent that
-  Android replays, as it does when Harbor is opened from Recents or the activity is restored, so
-  an old shortcut tap doesn't switch the stations again.
+  Android replays (`FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY`), as it does when Harbor is opened
+  from Recents, and the intent of a restored activity, so an old shortcut tap doesn't switch the
+  stations again.
 - Whenever Bluetooth is ready, the Dart side asks for the value once over a `MethodChannel`
   named `harbor/shortcuts`, method `takeShortcut`. A missing permission or Bluetooth being off
   never gets that far, so the shortcut waits until the user has sorted it out.
-- With a value, `HomeScreen` scans and waits until no new station has turned up for 2 seconds,
-  then switches every station it found through `_switch`, the same as the **All stations**
-  buttons. 1.0s without a saved ID are skipped the same way.
+- A value that arrives during a switch is dropped. The switch has stopped the scan, so there's
+  nothing for the shortcut to wait on, and it would fire on some later scan instead.
+- Otherwise, if a sheet or the settings page is open, `Navigator.popUntil` closes it, since
+  the user asked for the shortcut. `_selectTab(0)` then goes to **Stations**, and `HomeScreen`
+  scans and waits until no new station has turned up for 2 seconds. Then it switches every
+  station it found through `_switch`, the same as the **All stations** buttons. 1.0s without a
+  saved ID are skipped the same way, and a closed sheet's command finishes first, since
+  `_switch` awaits `commandsDone`.
+- If the scan's own timer runs out while that 2 second wait is still pending, `_scanTimedOut`
+  switches the stations found so far instead of dropping the shortcut. A scan that found
+  nothing ends without switching.
 - Tapping a station, switching tabs, opening the settings page or the app being hidden before
-  then cancels it.
+  then cancels it: each of these calls `_stopScan`, which clears `_shortcutOn` and cancels the
+  2 second timer.
 - A station that first shows up more than 2 seconds after the last new one is missed. The user
   can then use the **All stations** buttons.
 
@@ -455,7 +494,8 @@ a channel (see [Base station protocol](Base-Station-Protocol#mode-channel-charac
 - **The sheet waits for the monitor.** Leaving the tab doesn't wait for `stop`, so the monitor
   may still be disconnecting when the user taps a station. `_openStation` awaits `stop()`
   before it opens the sheet, because a late disconnect from the monitor would cut the sheet's
-  own link to the same station. `_switch` awaits it for the same reason.
+  own link to the same station. `_switch` awaits it for the same reason. Both then await
+  `commandsDone`, for a sheet that was swiped away mid-command.
 
 ### The view
 
@@ -492,7 +532,8 @@ a channel (see [Base station protocol](Base-Station-Protocol#mode-channel-charac
 The third tab shows `HelpView` (`lib/screens/help_view.dart`), a `ListView` of cards with
 bulleted tips: **What you need**, **Stations don't show up**,
 **A station shows up but won't switch** (with the firmware update steps for 2.0 and 1.0),
-**Room tab** and **Still stuck?**. The text is fixed in the code, with no state.
+**Room tab** and **Still stuck?**. The text is fixed in the code, with no state. Each card's
+title is wrapped in `Semantics(header: true)`, so screen readers can jump between them.
 
 `HomeScreen` checks `_tab == 2` before it looks at the status, so Help shows even while the
 permission is missing or Bluetooth is off; those are often the problem. Selecting Help stops a
@@ -513,8 +554,8 @@ kinds of string:
 
 | Key | Value | Written when |
 |---|---|---|
-| `nickname:<advertised name>` | The nickname, trimmed | The user taps **Save** in the **Rename** dialog; a blank nickname removes the key |
-| `group:<advertised name>` | The group name, trimmed | The user taps **Save** in the **Group** dialog, or one of its group chips; a blank name removes the key |
+| `nickname:<advertised name>` | The nickname, trimmed | The user taps **Save** in the **Rename** dialog; a blank nickname, or the advertised name itself, removes the key |
+| `group:<advertised name>` | The group name, trimmed, spelled as another station's group if it matches one ignoring case | The user taps **Save** in the **Group** dialog, or one of its group chips; a blank name removes the key |
 | `v1Id:<advertised name>` | The 1.0 station ID | A 1.0 command with that ID was written without an error |
 
 - Entries are keyed by advertised name, not device ID. The name is unique to each station, it's
@@ -526,8 +567,13 @@ kinds of string:
   sending a command with the right one replaces it.
 - A station has one `group:` key, so it's in one group at most. There's no list of groups of
   its own: the `groups` getter collects the distinct values of every `group:` key, sorted
-  case-insensitively, so a group disappears once no station is in it. Names are compared
-  exactly, so "Office" and "office" are two groups.
+  case-insensitively, so a group disappears once no station is in it.
+- `setGroup` looks through the other stations' `group:` keys for a name that matches ignoring
+  case and saves that spelling, so typing "office" joins "Office" instead of making a second
+  group. The station's own key is left out of that search, so a station alone in its group can
+  still change the group's case.
+- `setNickname` treats a nickname equal to the advertised name like a blank one and removes the
+  key, so the list doesn't show the same name twice.
 - `main()` awaits `SavedStations.load()` before `runApp`, so the first frame already has every
   saved value and reads are synchronous from the cache. The instance is passed down by
   constructor: `HarborApp` to `HomeScreen`, which hands it to each sheet and its
@@ -568,12 +614,15 @@ on it live in `Settings` (`lib/settings.dart`), a `ChangeNotifier` that `main()`
   tooltips follow the standby choice.
 - Scan duration and Room interval are `SegmentedButton`s labeled **10 s** … **1 min** and
   **1 s**, **2 s**, **5 s**. The standby switch's subtitle says it only works on Base Station
-  2.0.
+  2.0, and that on 2.0s the list's **Sleep** buttons and the **Sleep all** shortcut use standby.
+- The section headings are wrapped in `Semantics(header: true)`, so screen readers announce
+  them as headings.
 - **Clear nicknames** and **Forget saved stations** ask first in an `AlertDialog`, then call
   `clearNicknames` or `forgetAll` (see [Saved data](#saved-data)). **Clear found stations**
   asks too, then calls back into `HomeScreen`, which stops the scan and the monitor and empties
   its station map; a `SnackBar` says **Found stations cleared**. When the page closes,
-  `HomeScreen` runs a full re-check, which scans again if **Stations** is selected.
+  `HomeScreen` runs a full re-check, which scans again if **Stations** is selected. If **Room**
+  or **Help** is selected, selecting **Stations** later scans, since the list is empty.
 - **About Harbor** opens the stock `AboutDialog` with the version and the GPL line. The version
   comes from `appVersion()`, which asks the `harbor/settings` channel for the package's
   `versionName`. The dialog's own **View licenses** button lists the licenses of
@@ -585,11 +634,13 @@ on it live in `Settings` (`lib/settings.dart`), a `ChangeNotifier` that `main()`
   one for this. If no app handles the intent, `MainActivity` returns a `noBrowser` error and the
   page shows **No app to open the link**.
 - `_openSettings` in `HomeScreen` stops the scan and awaits `RoomMonitor.stop()` before it
-  pushes the page, since the page covers the Room tab. When the page is popped and **Room** is
-  still selected, it calls `_watchRoom()` to connect again, with the interval from the settings.
-  Unless the found stations were cleared, it doesn't restart the scan; the list stays until the
-  user taps refresh. It shares the `_opening` flag with `_openStation`, so
-  a second tap while the monitor lets go is ignored, and the gear is disabled during a switch.
+  pushes the page, since the page covers the Room tab. It notes whether a scan was running
+  (`wasScanning`). When the page is popped, it runs a full re-check if the found stations were
+  cleared or a scan was interrupted, so the scan picks up again. Otherwise, if **Room** is
+  selected, it calls `_watchRoom()` to connect again, with the interval from the settings, and
+  on **Stations** the list stays until the user taps refresh. It shares the `_opening` flag
+  with `_openStation`, so a second tap while the monitor lets go is ignored, and the gear is
+  disabled during a switch.
 
 ### Launch screen theme
 
@@ -659,8 +710,10 @@ Bluetooth:
 - `v1_power_test.dart`: the exact 20-byte packets for On and Sleep, with upper- and lower-case
   IDs, and the ID check (match, mismatch, too short, non-hex).
 - `saved_stations_test.dart`: a nickname is kept (trimmed) across loads and a blank one removes
-  it; a 1.0 ID is kept across loads; groups are kept (trimmed), `groups` lists each one once,
-  sorted, and a blank group takes the station out; `clearNicknames` clears nicknames but keeps
+  it, as does the advertised name itself; a 1.0 ID is kept across loads; groups are kept
+  (trimmed), `groups` lists each one once, sorted, and a blank group takes the station out; a
+  group typed in another case joins the existing one, while a station alone in its group can
+  change its case; `clearNicknames` clears nicknames but keeps
   groups and 1.0 IDs; `forgetAll` clears a nickname, a group and a 1.0 ID but leaves a
   `standby` key alone.
 - `settings_test.dart`: `Settings` starts dark with standby off, a changed theme and standby are
@@ -705,7 +758,9 @@ pushes advertisements with `updateScanResult`. The tests check that:
 - an empty scan ends in **No base stations found** with **Scan again** after the default 20 s,
   and after 10 s once **10 s** is picked under **Scanning** in Settings;
 - the Room tab shows **Nothing to watch yet** before any station is found, and
-  **Go to Stations** leads back to **No base stations found**;
+  **Go to Stations** starts a new scan (**Looking for base stations**);
+- after **Clear found stations** from the Room tab, **Go to Stations** scans again;
+- leaving Settings picks up a scan that opening it interrupted;
 - the Help tab shows its tips, hides the refresh button and stops the scan, and shows the same
   tips while the permission is missing or Bluetooth is off;
 - a missing permission shows **Allow**, and Bluetooth off shows **Turn on**;
@@ -726,6 +781,8 @@ pushes advertisements with `updateScanResult`. The tests check that:
 - putting a station in the group "Office" from its sheet shows an **Office** heading and
   **No group** for the other station, and **Put Office to sleep** writes `[0x00]` to that one
   station only;
+- a **Sleep all** shortcut writes nothing while stations are still turning up, then puts both
+  stations to sleep 2 seconds after the last one;
 - turning on **Standby instead of sleep** in Settings changes the list's **Sleep** buttons to
   **Standby** and makes **Put all in standby** write
   `[0x02]` to the 2.0, send the sleep packet to a 1.0 with a saved ID, and show
@@ -741,7 +798,17 @@ pushes advertisements with `updateScanResult`. The tests check that:
 - on the Room tab a scanned 2.0 station shows the fake's signal, state and channel
   (**-55 dBm · Strong**, Standby, channel 2) while Harbor is connected to it, and switching back to **Stations**
   disconnects it and shows the list again;
-- a double tap on a station while the Room tab is still letting go opens one sheet.
+- a double tap on a station while the Room tab is still letting go opens one sheet;
+- reopening a station while its swiped-away sheet is still connecting, then **Put all to sleep**,
+  gives three connections one after another and **1 station put to sleep.**;
+- a shortcut that comes in during a switch is dropped, and doesn't fire on the next scan;
+- a shortcut whose station turns up 1 second before the scan's 20 s are up still switches it;
+- a scan stopped while it's still starting leaves no timer that cuts the next scan short;
+- coming back to the app with a sheet or Settings open doesn't scan, and the list stays;
+- a shortcut that comes in while a sheet is open closes it, scans and switches the station, once
+  the sheet's read has disconnected;
+- the permission message and **No base stations found** scroll on a 360 × 640 screen at twice
+  the text size, and their buttons can be reached.
 
 **Room view tests** in `room_view_test.dart` pump `RoomView` on its own with made-up readings.
 They check a 2.0 card's values, the 1.0 card's line in place of a state, a station that dropped
@@ -765,8 +832,7 @@ flutter run            # on a connected Android 12+ device
 flutter build apk
 ```
 
-The application ID is `app.harbor.basestations`. Test builds from before 1.0.0 used a different
-one, so Android treats them as a separate app.
+The application ID is `app.harbor.basestations`.
 
 The release build type is signed with the key set in `android/key.properties` (`storeFile`,
 `storePassword`, `keyAlias`, `keyPassword`) when that file exists. It's gitignored. Without it,
@@ -777,13 +843,8 @@ release is uninstalled.
 
 ## Roadmap
 
-Groups, switching all stations at once, the launcher shortcuts and the settings page, with
-standby instead of sleep, the light theme, the Bluetooth log and the about screen, are done.
+1.0.0 is the first release, with everything described on this wiki.
 
-The first release, 1.0.0, is done. 1.1.0 adds the Help tab, more feedback on the Room tab
-(the connected summary, signal and response words, the unreachable and weak-signal hints) and
-more settings: scan duration, Room interval, **Clear nicknames**, **Clear found stations** and
-the version and source link at the bottom.
-
-Being looked into, with no promises: a PC companion that reads from SteamVR which tracker sees
-which station, which the Room tab can't know on its own.
+Being looked into, with no promises: a Google Play release, an iPhone version, and a PC
+companion that reads from SteamVR which tracker sees which station, which the Room tab can't
+know on its own. Ideas and bug reports go in [GitHub Issues](https://github.com/Enigmyy/Harbor/issues).
