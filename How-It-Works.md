@@ -298,7 +298,7 @@ scanning at the same time. It also waits for the Room tab's monitor to finish di
 
 ## Switching from the list
 
-The **All stations** card, each group's heading and each station's moon button all call
+The **All stations** card, each group's heading and each station's **Sleep** button all call
 `_switch` in `HomeScreen`, with the stations to switch and whether to switch them on. It:
 
 1. Returns straight away if a switch is already running or a sheet or the settings page is
@@ -307,8 +307,9 @@ The **All stations** card, each group's heading and each station's moon button a
 3. Goes through the stations one at a time. A 2.0 gets `writeV2Power` with `V2Power.on`, or
    with `V2Power.sleep` (`V2Power.standby` if the standby setting is on). A 1.0 gets
    `writeV1Power` with its saved ID (`SavedStations.v1Id`), or is skipped if it has none.
-   `_switchingNow` holds the station in progress, and its card shows a spinner instead of its
-   moon button.
+   `_switchingNow` holds the station in progress, and its card shows a spinner over its
+   **Sleep** button, which stays laid out but hidden (`Visibility.maintain`) so the card keeps
+   its size.
 4. Each write is its own `withConnection`, with the usual 15 s connect timeout. A
    `UniversalBleException` puts the station on the failed list and the loop moves on.
 5. Clears `_switching` and shows one `SnackBar` that joins up to three sentences: how many
@@ -327,10 +328,20 @@ the tabs and `_startScan` returns without scanning.
   holds up the rest for up to the 15 s connect timeout.
 - **Sleep unless set to standby.** By default the list sends `V2Power.sleep` to a 2.0, so a 2.0
   and a 1.0 end up in the same state. With **Standby instead of sleep** on (`Settings.standby`,
-  read once when `_switch` starts) it sends `V2Power.standby` instead, and the moon buttons'
-  tooltips say "in standby" ("Put all in standby"). A 1.0 still gets `V1Power.sleep`, since it
-  has no standby. The launcher shortcuts go through `_switch`, so **Sleep all** follows the
-  setting too.
+  read once when `_switch` starts) it sends `V2Power.standby` instead, and the **Sleep** buttons
+  say **Standby**, with tooltips that say "in standby" ("Put all in standby"). A 1.0 still gets
+  `V1Power.sleep`, since it has no standby. The launcher shortcuts go through `_switch`, so
+  **Sleep all** follows the setting too.
+- **Labelled buttons.** The list's buttons are `FilledButton.tonalIcon`s: **On** with a power
+  icon, and **Sleep** or **Standby** with a moon. Icons alone weren't clear, the power icon
+  reads as "off" to most people. Each is wrapped in a `Tooltip` that names what it switches
+  ("Switch all on", "Put Office to sleep"), which is also what tests find them by.
+- **Narrow screens and large text.** Beside a card's button, a 2.0's Bluetooth name gets only
+  a few letters a line once the screen is narrow or the text large. `_StationList` puts the
+  button under the station's details when the screen is under 340 dp wide per 1× of text scale
+  (370 dp with **Standby**, the wider label), and then puts the heading buttons on their own
+  line too, to match. The headings are `Wrap`s, so a long group name also moves its buttons
+  down instead of squeezing.
 - **1.0 without an ID.** Commands to a 1.0 need its printed ID, and the list has no field for
   it. The saved ID is only there once a command from the sheet went through, so until then the
   station is skipped and named in the message.
@@ -339,7 +350,7 @@ the tabs and `_startScan` returns without scanning.
 
 `_StationList` sorts the stations by title, case-insensitive, then splits them by
 `SavedStations.group`. The groups are sorted by name, also case-insensitive, and each gets a
-heading row with its own power and moon buttons that call `_switch` with just its stations.
+heading row with its own **On** and **Sleep** buttons that call `_switch` with just its stations.
 Stations without a group come last. The **No group** heading only appears when the list has
 both grouped and ungrouped stations. The **All stations** card always switches every station in
 the list.
@@ -553,8 +564,8 @@ on it live in `Settings` (`lib/settings.dart`), a `ChangeNotifier` that `main()`
 - A change works like a save in `SavedStations`: it updates the cache, calls
   `notifyListeners()`, then awaits the write. `HarborApp` builds its `MaterialApp` in a
   `ListenableBuilder` on `Settings`, with `themeMode: settings.themeMode`, so a new theme
-  applies at once. The station list listens to it too, so the moon buttons' tooltips follow the
-  standby choice.
+  applies at once. The station list listens to it too, so the **Sleep** buttons' labels and
+  tooltips follow the standby choice.
 - Scan duration and Room interval are `SegmentedButton`s labeled **10 s** … **1 min** and
   **1 s**, **2 s**, **5 s**. The standby switch's subtitle says it only works on Base Station
   2.0.
@@ -707,16 +718,20 @@ pushes advertisements with `updateScanResult`. The tests check that:
   fake lists an unrelated service first, so the test proves Harbor searches for it;
 - renaming a station from its sheet shows the nickname;
 - a 1.0 ID is remembered and pre-filled the next time the sheet opens;
-- **Switch all on** with two 2.0s and a 1.0 with no saved ID writes `[0x01]` to each 2.0, leaves
-  nothing connected and skips the 1.0 by name in the message bar;
-- a 1.0's moon button sends the two Sleep packets with its saved ID and shows
+- **Switch all on**, a labelled **On** button 48 dp tall, with two 2.0s and a 1.0 with no saved
+  ID writes `[0x01]` to each 2.0, leaves nothing connected and skips the 1.0 by name in the
+  message bar;
+- a 1.0's **Sleep** button on the list sends the two Sleep packets with its saved ID and shows
   **1 station put to sleep.**;
 - putting a station in the group "Office" from its sheet shows an **Office** heading and
   **No group** for the other station, and **Put Office to sleep** writes `[0x00]` to that one
   station only;
-- turning on **Standby instead of sleep** in Settings makes **Put all in standby** write
+- turning on **Standby instead of sleep** in Settings changes the list's **Sleep** buttons to
+  **Standby** and makes **Put all in standby** write
   `[0x02]` to the 2.0, send the sleep packet to a 1.0 with a saved ID, and show
   **1 station put in standby. 1 station put to sleep.**;
+- on a 360 × 640 screen at twice the text size, with a long group name and nickname, the list
+  doesn't overflow and a card's button sits under the station's name, with Sleep and Standby;
 - **Forget saved stations** in Settings clears a nickname and a group;
 - **Clear found stations** in Settings shows **Found stations cleared**, and coming back
   shows an empty list with a new scan running;

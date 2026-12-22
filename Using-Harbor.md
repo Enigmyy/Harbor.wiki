@@ -25,9 +25,7 @@ Harbor is installed from its APK, which you download from the
 To update, install a newer APK over the old one. Your nicknames, groups, saved IDs and settings
 stay.
 
-If you installed an earlier test build, uninstall it. Harbor 1.0.0 has a new app ID, so it
-installs next to the test build instead of updating it, and the test build's nicknames, groups
-and saved IDs don't carry over. If Android says **App not installed**, see
+If Android says **App not installed**, see
 [Troubleshooting](Troubleshooting#app-not-installed).
 
 ## First launch and permission
@@ -71,8 +69,8 @@ A scan runs for 20 seconds, then stops to save battery. You can make it shorter 
 running. If nothing was found, the screen shows **No base stations found** with a
 **Scan again** button.
 
-Tap a station's card to control it. The moon button on the right of each card puts that station
-to sleep without opening it, see [Switching from the list](#switching-from-the-list).
+Tap a station's card to control it. The **Sleep** button on the right of each card puts that
+station to sleep without opening it, see [Switching from the list](#switching-from-the-list).
 
 ## Controlling a Base Station 2.0
 
@@ -163,22 +161,28 @@ under the field reminds you: **Leave empty to show its Bluetooth name**.
 ## Switching from the list
 
 You don't have to open each station to switch it. At the top of the **Stations** tab is an
-**All stations** card with two round buttons:
+**All stations** card with two buttons:
 
-- The power button (**Switch all on**) switches every station in the list on.
-- The moon button (**Put all to sleep**) puts every station in the list to sleep.
+- **On**, with a power icon, switches every station in the list on. Hold it down and it says
+  **Switch all on**.
+- **Sleep**, with a moon icon, puts every station in the list to sleep (**Put all to sleep**).
 
-Each station's card has a moon button on the right too, labeled with the station's name (for
-example **Put Desk left to sleep**). It puts just that station to sleep. Tapping the rest of the
-card still opens the station's panel.
+Each station's card has a **Sleep** button on the right too. Hold it down and it names the
+station, for example **Put Desk left to sleep**. It puts just that station to sleep. Tapping the
+rest of the card still opens the station's panel.
 
-The moon buttons put stations to sleep, 2.0 and 1.0 alike. To have them put 2.0 stations in
-standby instead, turn on **Standby instead of sleep** in [Settings](#settings). Their labels then
-say standby, for example **Put all in standby**. 1.0 stations have no standby, so they still go
-to sleep. To put just one 2.0 in standby, use **Standby** in its panel.
+The **Sleep** buttons put stations to sleep, 2.0 and 1.0 alike. To have them put 2.0 stations in
+standby instead, turn on **Standby instead of sleep** in [Settings](#settings). They then say
+**Standby**, and holding one down says standby too, for example **Put all in standby**. 1.0
+stations have no standby, so they still go to sleep. To put just one 2.0 in standby, use
+**Standby** in its panel.
+
+On a narrow screen or with a large font size, each card's button moves under the station's
+name, and the **All stations** and group buttons go on a line of their own under the heading.
+A long group name does the same.
 
 Harbor switches the stations one at a time, because Android tends to fail Bluetooth connections
-that overlap. The station being switched shows a small spinner where its moon button was. Until
+that overlap. The station being switched shows a small spinner where its **Sleep** button was. Until
 Harbor is done, the other buttons and the cards can't be tapped, the other tabs and Settings
 won't open, and no scan starts. Starting a switch also stops a scan that's still running.
 
@@ -216,7 +220,7 @@ To take a station out of its group, open **Group**, clear the field and tap **Sa
 under the field reminds you: **Leave empty to take it out of its group**.
 
 On the **Stations** tab, each group has its own heading, and the groups are sorted by name.
-Each heading has its own power and moon buttons (for example **Switch Office on** and
+Each heading has its own **On** and **Sleep** buttons (for example **Switch Office on** and
 **Put Office to sleep**). They work like the **All stations** buttons, but only for that
 group's stations. Stations that aren't in a group come last, under **No group**. That heading
 only shows once at least one station in the list is in a group. The **All stations** buttons
@@ -383,10 +387,11 @@ bottom of the Room tab follows your choice, for example **every 5 seconds**.
 **Standby instead of sleep** only works on Base Station 2.0. The line under it says so:
 **Only works on Base Station 2.0. 1.0 stations have no standby and still go to sleep.**
 
-It's off at first. Turn it on and the moon buttons on the
+It's off at first. Turn it on and the **Sleep** buttons on the
 **Stations** tab (for all stations, a group or one station) and the **Sleep all** shortcut put
-2.0 stations in standby instead of sleep. The buttons' labels change to match, for example
-**Put Desk left in standby**, and the message bar says something like
+2.0 stations in standby instead of sleep. The buttons change to **Standby** to match, and so
+does what they say when held down, for example **Put Desk left in standby**. The message bar
+says something like
 **2 stations put in standby.** 1.0 stations have no standby, so they still go to sleep, and
 the message counts them on their own, as in **1 station put to sleep.**
 

@@ -19,9 +19,8 @@ stations; 1.0 stations switch between on and sleep.
 
 ## Status
 
-Harbor is in early development. Releases, starting with 1.0.0, are on the
-[Releases page](https://github.com/Enigmyy/Harbor/releases). 1.1.0 adds a Help tab, more
-feedback on the Room tab and more settings. Base Station 1.0 support follows
+Download the latest release from the
+[Releases page](https://github.com/Enigmyy/Harbor/releases). Base Station 1.0 support follows
 the public protocol documentation and hasn't been tried on a 1.0 station yet. Report bugs and
 ideas in [GitHub Issues](https://github.com/Enigmyy/Harbor/issues).
 

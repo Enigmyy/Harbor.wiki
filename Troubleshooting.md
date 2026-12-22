@@ -17,9 +17,6 @@ Android only updates an app with an APK signed by the same key.
 
 Uninstalling removes your nicknames, groups and saved IDs from the phone.
 
-Test builds from before 1.0.0 have a different app ID, so 1.0.0 installs next to them instead of
-over them. Uninstall the test build so you don't end up with two Harbor apps.
-
 ## Permission and Bluetooth
 
 ### Harbor keeps showing "Find your base stations"
@@ -211,7 +208,7 @@ saved. Try again once the station is reachable.
 
 The message bar says something like
 **Skipped HTC BS 3A34CD. A 1.0 needs its ID saved first: switch it once from its panel.**
-This happens with the **All stations** and group buttons, a station's moon button, and the
+This happens with the **All stations** and group buttons, a station's **Sleep** button, and the
 **All on** and **Sleep all** shortcuts. They all need the 1.0's saved ID, and there's nowhere to
 type it in the list.
 
@@ -229,7 +226,7 @@ The other stations were still switched.
 
 - Check that the station has power.
 - Move your phone closer.
-- Try again with the station's moon button, or open its panel.
+- Try again with the same button, or open the station's panel.
 
 ### Switching all stations is slow
 
@@ -252,7 +249,8 @@ power, can be missed.
 - Once the station shows in the list, use the **All stations** buttons, or open the station.
 - Move your phone closer to your stations before using the shortcut.
 
-A shortcut is also cancelled if you tap a station, switch tabs or leave Harbor before it runs,
+A shortcut is also cancelled if you tap a station, switch tabs, open Settings or leave Harbor
+before it runs,
 and it waits while the Nearby devices permission or Bluetooth is missing.
 
 ## Nicknames
